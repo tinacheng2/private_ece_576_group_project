@@ -1,0 +1,20 @@
+services:
+  # The fake website + the key broker that guards it.
+  site:
+    build: ./site
+    environment:
+      STUDENT_ID: ${STUDENT_ID:-student}     # flags depend on this
+      FLAG_SECRET: ${FLAG_SECRET:-change-me}
+    volumes:
+      - ./student:/student:ro                # the files the student fixes
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  # only provide curl and jq in the shell.
+  player:
+    build: ./player
+    environment:
+      SITE: http://site:8080
+    depends_on: [site]
+    stdin_open: true
+    tty: true
