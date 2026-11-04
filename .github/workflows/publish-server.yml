@@ -1,8 +1,3 @@
-name: publish-server.yml
-on:
-
-jobs:
-
 name: Publish Meridian Server
 
 on:
@@ -24,8 +19,8 @@ jobs:
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: $﻿{{ github.actor }}
+          password: $﻿{{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
