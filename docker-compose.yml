@@ -5,7 +5,7 @@ services:
       context: .
       dockerfile: site/Dockerfile
     environment:
-      GITHUB_USERNAME: ${GITHUB_USERNAME:?Run GitHub setup first}     # flags depend on this
+      STUDENT_ID: ${STUDENT_ID:?Set your student ID}
       FLAG_SECRET: ${FLAG_SECRET:-change-me}
     ports:
       - "127.0.0.1:8080:8080"

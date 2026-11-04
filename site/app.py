@@ -11,7 +11,7 @@ from flask import Flask, jsonify, request, render_template_string
 from lab import *
 
 STUDENT_DIR = os.environ.get("STUDENT_DIR", "/student")
-GITHUB_USERNAME = os.environ.get("GITHUB_USERNAME", "student")
+STUDENT_ID = os.environ.get("STUDENT_ID", "student")
 FLAG_SECRET = os.environ.get("FLAG_SECRET", "change-me")
 
 
@@ -30,7 +30,7 @@ WORKLOADS = {
 installed_tcb = PLATFORM_TCB
 
 def flag(stage):
-    tag = hashlib.sha256(f"{FLAG_SECRET}:{GITHUB_USERNAME}:{stage}".encode()).hexdigest()[:10]
+    tag = hashlib.sha256(f"{FLAG_SECRET}:{STUDENT_ID}:{stage}".encode()).hexdigest()[:10]
     return f"CTF{{stage{stage}_{tag}}}"
 
 
