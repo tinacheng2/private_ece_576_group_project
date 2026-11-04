@@ -1,0 +1,63 @@
+
+name: Issue Official Flag
+
+on:
+  workflow_dispatch:
+    inputs:
+      username:
+        description: "Student GitHub username"
+        required: true
+        type: string
+      stage:
+        description: "Completed stage"
+        required: true
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+          - "4"
+
+permissions:
+  contents: read
+
+jobs:
+  issue:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Generate official flag
+        env:
+          FLAG_SECRET: ${{ secrets.FLAG_SECRET }}
+          USERNAME: ${{ inputs.username }}
+          STAGE: ${{ inputs.stage }}
+        run: |
+          python - <<'PY'
+          import os
+          import hmac
+          import hashlib
+          import re
+
+          username = os.environ["USERNAME"].strip().lower()
+          stage = os.environ["STAGE"]
+          secret = os.environ["FLAG_SECRET"]
+
+          if not secret:
+              raise SystemExit("Missing FLAG_SECRET")
+
+          if not re.fullmatch(
+              r"[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?",
+              username
+          ):
+              raise SystemExit("Invalid username")
+
+          message = f"{username}:{stage}".encode()
+
+          digest = hmac.new(
+              secret.encode(),
+              message,
+              hashlib.sha256
+          ).hexdigest()[:24]
+
+          print(f"CTF{{stage{stage}_{digest}}}")
+          PY
