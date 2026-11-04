@@ -1,0 +1,24 @@
+
+name: Check Instructor Secret
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Confirm secret is configured
+        env:
+          FLAG_SECRET: ${{ secrets.FLAG_SECRET }}
+        run: |
+          if [ -z "$FLAG_SECRET" ]; then
+            echo "FLAG_SECRET is missing"
+            exit 1
+          fi
+
+          echo "FLAG_SECRET is configured"

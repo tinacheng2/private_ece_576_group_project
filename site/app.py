@@ -11,7 +11,7 @@ from flask import Flask, jsonify, request, render_template_string
 from lab import *
 
 STUDENT_DIR = os.environ.get("STUDENT_DIR", "/student")
-STUDENT_ID = os.environ.get("STUDENT_ID", "student")
+GITHUB_USERNAME = os.environ.get("GITHUB_USERNAME", "student")
 FLAG_SECRET = os.environ.get("FLAG_SECRET", "change-me")
 
 
@@ -27,9 +27,10 @@ WORKLOADS = {
     "unapproved": UNAPPROVED_MEASUREMENT,
 }
 
+installed_tcb = PLATFORM_TCB
 
 def flag(stage):
-    tag = hashlib.sha256(f"{FLAG_SECRET}:{STUDENT_ID}:{stage}".encode()).hexdigest()[:10]
+    tag = hashlib.sha256(f"{FLAG_SECRET}:{GITHUB_USERNAME}:{stage}".encode()).hexdigest()[:10]
     return f"CTF{{stage{stage}_{tag}}}"
 
 
@@ -55,8 +56,52 @@ def quote(stage):
     nonce = request.args.get("nonce")
     if workload not in WORKLOADS or not nonce:
         return error("use ?nonce=...&workload=allowed|modified|unapproved", 400)
+    if stage == 4:
+        return jsonify(make_quote(nonce, WORKLOADS[workload], tcb_version=installed_tcb))
+
     return jsonify(make_quote(nonce, WORKLOADS[workload]))
 
+
+@app.get("/stage/4/firmware/status")
+def firmware_status():
+    return jsonify(
+        installed_tcb=installed_tcb,
+        minimum_tcb=MINIMUM_TCB
+    )
+
+
+@app.get("/stage/4/firmware/archive")
+def firmware_archive():
+    packages = [
+        {
+            "version": version,
+            "signature": firmware_signature(version)
+        }
+        for version in (3, 4, 5, 6)
+    ]
+
+    return jsonify(packages=packages)
+
+@app.post("/stage/4/firmware/install")
+def firmware_install():
+    global installed_tcb
+    package = request.get_json(silent=True)
+    if not isinstance(package, dict):
+        return error("invalid firmware package", 400)
+    if not firmware_valid(package):
+        return error("invalid firmware signature", 403)
+
+    # BUG: Policy still allows TCB 6
+    # even though current minimum is TCB 7
+    if package["version"] < UPDATER_MINIMUM_TCB:
+        return error("firmware version too old", 403)
+
+    installed_tcb = package["version"]
+
+    return jsonify(
+        status="installed",
+        tcb_version=installed_tcb
+    )
 
 @app.get("/captured-quote")
 def captured_quote():
@@ -77,7 +122,7 @@ def verify(stage):
         return error(f"no challenge yet: GET /stage/{stage}/challenge first", 409)
 
     try:
-        accepted, reason = runpy.run_path(f"{STUDENT_DIR}/verify_stage{stage}.py")["verify"](q, nonce)
+        accepted, reason = runpy.run_path(f"{STUDENT_DIR}/verify_stage{stage}.pyc")["verify"](q, nonce)
     except Exception as e:   # a bug in your fix: show it
         return jsonify(status="error", detail=repr(e)), 500
 
@@ -98,7 +143,7 @@ def verify(stage):
              "clean_room": f"http://localhost:8080/clean-room?token={token}"}
 
     # The flag marks a real exploit.
-    if stage == 1 or (stage == 2 and sessions[token]["replayed"]) or (stage == 3 and not sessions[token]["approved"]):
+    if stage == 1 or (stage == 2 and sessions[token]["replayed"]) or (stage == 3 and not sessions[token]["approved"]) or (stage == 4 and q["tcb_version"] < MINIMUM_TCB and q["tcb_version"] == installed_tcb and sessions[token]["replayed"]):
         reply["flag"] = flag(stage)
     return jsonify(reply)
 
@@ -133,6 +178,11 @@ analytics enclave, after our key broker checks the enclave's attestation quote.<
   {% elif not session.approved %}
     <div class="alert" role="alert"><b>Unapproved workload received the dataset key.</b>
     Its measurement is not the approved one, yet the broker accepted it.</div>
+  {% elif session.tcb_version < minimum_tcb %}
+      <div class="alert" role="alert">
+        <b>Outdated platform accepted.</b>
+        TCB version is below the required minimum.
+      </div>
   {% else %}
     <div class="good" role="status"><b>Approved workload.</b> The genuine enclave on a current platform.</div>
   {% endif %}

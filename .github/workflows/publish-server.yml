@@ -1,0 +1,36 @@
+name: publish-server.yml
+on:
+
+jobs:
+
+name: Publish Meridian Server
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout private repository
+        uses: actions/checkout@v4
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./site/Dockerfile
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/meridian-cleanroom-site:v1

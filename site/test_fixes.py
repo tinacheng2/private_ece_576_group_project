@@ -20,7 +20,7 @@ CASES = [
 ]
 
 failures = 0
-for stage in (1, 2, 3):
+for stage in (1, 2, 3, 4):
     path = os.path.join(os.environ.get("STUDENT_DIR", "/student"), f"verify_stage{stage}.py")
     verify = runpy.run_path(path)["verify"]
     print(f"stage {stage}")

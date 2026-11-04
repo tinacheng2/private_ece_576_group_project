@@ -1,12 +1,12 @@
 services:
   # The fake website + the key broker that guards it.
   site:
-    build: ./site
+    build:
+      context: .
+      dockerfile: site/Dockerfile
     environment:
-      STUDENT_ID: ${STUDENT_ID:-student}     # flags depend on this
+      GITHUB_USERNAME: ${GITHUB_USERNAME:?Run GitHub setup first}     # flags depend on this
       FLAG_SECRET: ${FLAG_SECRET:-change-me}
-    volumes:
-      - ./student:/student:ro                # the files the student fixes
     ports:
       - "127.0.0.1:8080:8080"
 
