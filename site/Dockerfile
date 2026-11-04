@@ -1,4 +1,5 @@
-# Stage 1: Compile Python files
+
+# Stage 1: Compile Python code
 FROM python:3.12-slim AS builder
 
 WORKDIR /build
@@ -19,13 +20,16 @@ RUN pip install --no-cache-dir \
     cryptography \
     requests
 
-# Copy compiled files from builder
-COPY --from=builder /build/app.pyc ./app.pyc
-COPY --from=builder /build/lab.pyc ./lab.pyc
-COPY --from=builder /build/student/ ./student/
+# Only copy compiled server files
+COPY --from=builder /build/app.pyc /app/app.pyc
+COPY --from=builder /build/lab.pyc /app/lab.pyc
+
+# Only copy compiled verifiers
+COPY --from=builder /build/student/*.pyc /student/
 
 ENV PYTHONUNBUFFERED=1
-ENV PORT=8080
+ENV STUDENT_DIR=/student
+ENV VERIFIER_SUFFIX=.pyc
 
 EXPOSE 8080
 

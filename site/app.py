@@ -122,7 +122,8 @@ def verify(stage):
         return error(f"no challenge yet: GET /stage/{stage}/challenge first", 409)
 
     try:
-        accepted, reason = runpy.run_path(f"{STUDENT_DIR}/verify_stage{stage}.pyc")["verify"](q, nonce)
+        suffix = os.environ.get("VERIFIER_SUFFIX", ".py")
+        accepted, reason = runpy.run_path(f"{STUDENT_DIR}/verify_stage{stage}{suffix}")["verify"](q, nonce)
     except Exception as e:   # a bug in your fix: show it
         return jsonify(status="error", detail=repr(e)), 500
 
