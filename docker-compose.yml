@@ -4,8 +4,9 @@ services:
     build:
       context: .
       dockerfile: site/Dockerfile
+    env_file:
+      - .env
     environment:
-      GITHUB_USERNAME: ${GITHUB_USERNAME:?Run GitHub setup first}     # flags depend on this
       FLAG_SECRET: ${FLAG_SECRET:-change-me}
     ports:
       - "127.0.0.1:8080:8080"

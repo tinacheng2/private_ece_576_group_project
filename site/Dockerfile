@@ -18,7 +18,8 @@ WORKDIR /app
 RUN pip install --no-cache-dir \
     "Flask>=3.0,<4.0" \
     cryptography \
-    requests
+    "requests>=2.31" \
+    "python-dotenv>=1.0"
 
 # Only copy compiled server files
 COPY --from=builder /build/app.pyc /app/app.pyc

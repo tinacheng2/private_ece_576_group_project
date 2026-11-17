@@ -5,18 +5,29 @@ import os
 import runpy
 import secrets
 import hashlib
+import base64
+import hmac
+from urllib.parse import urlencode
+from flask import session
+import requests
+from flask import redirect, session, url_for
 
 from flask import Flask, jsonify, request, render_template_string
 
 from lab import *
 
 STUDENT_DIR = os.environ.get("STUDENT_DIR", "/student")
-GITHUB_USERNAME = os.environ.get("GITHUB_USERNAME", "student")
 FLAG_SECRET = os.environ.get("FLAG_SECRET", "change-me")
 
 
 # most of the boilerplate is cribbed from the flask docs
 app = Flask(__name__)
+app.secret_key = os.environ["FLASK_SECRET_KEY"]
+
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+)
 current_nonce = {}
 sessions = {}
 
@@ -30,7 +41,12 @@ WORKLOADS = {
 installed_tcb = PLATFORM_TCB
 
 def flag(stage):
-    tag = hashlib.sha256(f"{FLAG_SECRET}:{GITHUB_USERNAME}:{stage}".encode()).hexdigest()[:10]
+    username = session["username"]
+
+    tag = hashlib.sha256(
+        f"{FLAG_SECRET}:{username}:{stage}".encode()
+    ).hexdigest()[:10]
+
     return f"CTF{{stage{stage}_{tag}}}"
 
 
@@ -111,6 +127,8 @@ def captured_quote():
 
 @app.post("/stage/<int:stage>/verify")
 def verify(stage):
+    if "username" not in session:
+        return error("Please login with /login first", 401)
     """Verifier: appraise a quote using student/verify_stageN.py."""
     q = request.get_json(force=True, silent=True)
     fields = ("nonce", "measurement", "tcb_version", "signature")
@@ -233,6 +251,141 @@ def home():
 def clean_room():
     session = sessions.get(request.args.get("token", ""))
     return render(session=session, invalid=session is None and "token" in request.args)
+
+
+
+CLERK_ISSUER = os.environ["CLERK_ISSUER"].rstrip("/")
+CLERK_CLIENT_ID = os.environ["CLERK_CLIENT_ID"]
+
+
+def b64url(value):
+    return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
+
+
+@app.get("/login")
+def login():
+    """Start Clerk login using the existing Flask server."""
+
+    verifier = b64url(secrets.token_bytes(32))
+    challenge = b64url(
+        hashlib.sha256(verifier.encode()).digest()
+    )
+    state = secrets.token_urlsafe(32)
+
+    session["oauth_state"] = state
+    session["oauth_verifier"] = verifier
+
+    callback = url_for("auth_callback", _external=True)
+
+    params = {
+        "response_type": "code",
+        "client_id": CLERK_CLIENT_ID,
+        "redirect_uri": callback,
+        "scope": "profile email",
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "state": state,
+    }
+
+    return redirect(
+        CLERK_ISSUER + "/oauth/authorize?" + urlencode(params)
+    )
+
+
+@app.get("/auth/callback")
+def auth_callback():
+    """Receive the OAuth callback from Clerk."""
+
+    received_state = request.args.get("state", "")
+    expected_state = session.pop("oauth_state", None)
+    verifier = session.pop("oauth_verifier", None)
+
+    if (
+        not expected_state
+        or not verifier
+        or not hmac.compare_digest(received_state, expected_state)
+    ):
+        return error("Invalid OAuth state", 400)
+
+    if request.args.get("error"):
+        return error(
+            request.args.get("error_description", "Login failed"),
+            400
+        )
+
+    code = request.args.get("code")
+    if not code:
+        return error("Missing authorization code", 400)
+
+    callback = url_for("auth_callback", _external=True)
+
+    try:
+        response = requests.post(
+            CLERK_ISSUER + "/oauth/token",
+            data={
+                "grant_type": "authorization_code",
+                "client_id": CLERK_CLIENT_ID,
+                "code": code,
+                "redirect_uri": callback,
+                "code_verifier": verifier,
+            },
+            timeout=15,
+        )
+        response.raise_for_status()
+        access_token = response.json()["access_token"]
+
+        user_response = requests.get(
+            CLERK_ISSUER + "/oauth/userinfo",
+            headers={
+                "Authorization": f"Bearer {access_token}"
+            },
+            timeout=15,
+        )
+        user_response.raise_for_status()
+        user = user_response.json()
+
+    except (requests.RequestException, KeyError, ValueError):
+        return error("Clerk authentication failed", 502)
+
+    if not user.get("sub"):
+        return error("Clerk did not return a user ID", 502)
+
+    email = user.get("email", "").strip().lower()
+
+    if not email.endswith("@wpi.edu"):
+        session.clear()
+        return error(
+            "Access denied. You must sign in with a @wpi.edu email.",
+            403
+        )
+
+    session.clear()
+    session["user_id"] = user["sub"]
+    session["email"] = email
+    session["username"] = email.split("@", 1)[0]
+
+    return redirect(url_for("home"))
+
+
+@app.get("/whoami")
+def whoami():
+    """Show the logged-in Clerk user."""
+
+    if "user_id" not in session:
+        return error("Not logged in", 401)
+
+    return jsonify(
+        authenticated=True,
+        user_id=session["user_id"],
+        email=session.get("email"),
+    )
+
+
+@app.post("/logout")
+def logout():
+    """Clear this application's local login session."""
+    session.clear()
+    return jsonify(status="logged_out")
 
 
 if __name__ == "__main__":
