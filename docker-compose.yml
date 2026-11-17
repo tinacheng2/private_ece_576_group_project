@@ -4,8 +4,9 @@ services:
     build:
       context: .
       dockerfile: site/Dockerfile
+    env_file:
+      - .env
     environment:
-      STUDENT_ID: ${STUDENT_ID:?Set your student ID}
       FLAG_SECRET: ${FLAG_SECRET:-change-me}
     ports:
       - "127.0.0.1:8080:8080"
