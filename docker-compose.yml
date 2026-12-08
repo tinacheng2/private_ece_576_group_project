@@ -8,6 +8,9 @@ services:
       - .env
     environment:
       FLAG_SECRET: ${FLAG_SECRET:-change-me}
+      DATABASE_PATH: /app/data/progress.db
+    volumes:
+      - progress_data:/app/data
     ports:
       - "127.0.0.1:8080:8080"
 
@@ -19,3 +22,6 @@ services:
     depends_on: [site]
     stdin_open: true
     tty: true
+
+volumes:
+  progress_data:

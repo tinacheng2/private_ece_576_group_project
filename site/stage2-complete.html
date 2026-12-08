@@ -1,0 +1,104 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Stage {{ stage }} Complete</title>
+
+    <style>
+        .user-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: #f4f4f4;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .logout-btn {
+            background: #dc2626;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .logout-btn:hover {
+            background: #b91c1c;
+        }
+
+        .continue-btn {
+            background: #16a34a;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        .continue-btn:hover {
+            background: #15803d;
+        }
+
+        .content {
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="user-header">
+        <span>Welcome, {{ username }}</span>
+
+        <button onclick="logout()" class="logout-btn">
+            Logout
+        </button>
+    </div>
+
+    <div class="content">
+
+        <h1 style="color: green;">
+            Stage {{ stage }} Complete!
+        </h1>
+
+        <p>Your progress has been saved.</p>
+
+        {% if stage < 4 %}
+            <a class="continue-btn"
+               href="/stage{{ stage + 1 }}.html">
+                Continue to Stage {{ stage + 1 }}
+            </a>
+        {% else %}
+            <a class="continue-btn" href="/complete.html">
+                Finish
+            </a>
+        {% endif %}
+
+    </div>
+
+    <script>
+        async function logout() {
+            try {
+                const response = await fetch("/logout", {
+                    method: "POST"
+                });
+
+                if (!response.ok) {
+                    alert("Logout failed.");
+                    return;
+                }
+
+                window.location.replace("/login?logout=1");
+
+            } catch (error) {
+                console.error(error);
+                alert("Logout failed.");
+            }
+        }
+    </script>
+
+</body>
+</html>

@@ -4,16 +4,14 @@ You do NOT need to read this file to do the lab. The code you fix is in /student
 import os
 import runpy
 import secrets
-import hashlib
 import base64
-import hmac
-from urllib.parse import urlencode
-from flask import session
 import requests
 from flask import redirect, session, url_for
-
-from flask import Flask, jsonify, request, render_template_string
-
+import jwt
+import sqlite3
+from contextlib import closing
+from jwt import PyJWKClient
+from flask import Flask, jsonify, request, render_template_string, render_template
 from lab import *
 
 STUDENT_DIR = os.environ.get("STUDENT_DIR", "/student")
@@ -21,7 +19,7 @@ FLAG_SECRET = os.environ.get("FLAG_SECRET", "change-me")
 
 
 # most of the boilerplate is cribbed from the flask docs
-app = Flask(__name__)
+app = Flask(__name__, template_folder=".")
 app.secret_key = os.environ["FLASK_SECRET_KEY"]
 
 app.config.update(
@@ -39,6 +37,57 @@ WORKLOADS = {
 }
 
 installed_tcb = PLATFORM_TCB
+
+DATABASE_PATH = os.environ.get(
+    "DATABASE_PATH", "data/progress.db"
+)
+
+
+def progress_db():
+    os.makedirs(
+        os.path.dirname(os.path.abspath(DATABASE_PATH)),
+        exist_ok=True
+    )
+    return sqlite3.connect(DATABASE_PATH, timeout=15)
+
+
+def init_progress():
+    with closing(progress_db()) as db, db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS user_progress (
+                username TEXT PRIMARY KEY NOT NULL,
+                stage1 INTEGER NOT NULL DEFAULT 0,
+                stage2 INTEGER NOT NULL DEFAULT 0,
+                stage3 INTEGER NOT NULL DEFAULT 0,
+                stage4 INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+
+
+def register_user(username):
+    with closing(progress_db()) as db, db:
+        db.execute("""
+            INSERT OR IGNORE INTO user_progress (username)
+            VALUES (?)
+        """, (username,))
+
+
+def complete_stage(username, stage):
+    if stage not in (1, 2, 3, 4):
+        raise ValueError("Invalid stage")
+
+    column = f"stage{stage}"
+
+    with closing(progress_db()) as db, db:
+        db.execute(f"""
+            INSERT INTO user_progress (username, {column})
+            VALUES (?, 1)
+            ON CONFLICT(username)
+            DO UPDATE SET {column} = 1
+        """, (username,))
+
+
+init_progress()
 
 def flag(stage):
     username = session["username"]
@@ -77,6 +126,16 @@ def quote(stage):
 
     return jsonify(make_quote(nonce, WORKLOADS[workload]))
 
+@app.get("/stage/<int:stage>/status")
+def stage_status(stage):
+    if stage not in (1, 2, 3, 4):
+        return jsonify(error="Invalid stage"), 404
+
+    progress = get_progress(session["username"])
+
+    return jsonify(
+        complete=progress[f"stage{stage}"]
+    )
 
 @app.get("/stage/4/firmware/status")
 def firmware_status():
@@ -158,99 +217,32 @@ def verify(stage):
         "replayed": q["nonce"] != nonce,
         "approved": q["measurement"] == APPROVED_MEASUREMENT,
     }
-    reply = {"status": "accepted", "reason": reason,
-             "clean_room": f"http://localhost:8080/clean-room?token={token}"}
+    reply = {
+        "status": "accepted",
+        "reason": reason
+    }
 
     # The flag marks a real exploit.
     if stage == 1 or (stage == 2 and sessions[token]["replayed"]) or (stage == 3 and not sessions[token]["approved"]) or (stage == 4 and q["tcb_version"] < MINIMUM_TCB and q["tcb_version"] == installed_tcb and sessions[token]["replayed"]):
+        complete_stage(session["username"], stage)
         reply["flag"] = flag(stage)
+        reply["redirect"] = url_for(
+            "stage_complete", stage=stage
+        )
     return jsonify(reply)
 
-
-# DISCLAIMER, THE FRONTEND CODE WAS GENERATED WITH CLAUDE
-PAGE = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meridian CleanRoom</title>
-<style>
-  body { font: 17px/1.55 Georgia, serif; background: #f2f5f4; color: #11292d; margin: 0; }
-  main { max-width: 46rem; margin: 0 auto; padding: 2rem 1.25rem; }
-  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .5rem; }
-  .box { background: #fff; border: 1px solid #cfdad8; border-radius: 6px; padding: 1rem 1.3rem; margin: 1rem 0; }
-  .good, .alert { border-radius: 6px; padding: .9rem 1.2rem; margin: 1rem 0; border: 1px solid; }
-  .good { background: #e2f3ea; border-color: #9fd2b5; color: #14633a; }
-  .alert { background: #fbe4e1; border-color: #e4a7a1; color: #9d2118; }
-  code { font: .85rem ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
-  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
-  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #cfdad8; }
-  input { padding: .5rem; font: .85rem ui-monospace, monospace; width: 18rem; max-width: 100%; }
-  button { padding: .5rem 1rem; }
-  small { color: #52686c; }
-</style></head><body><main>
-<h1>Meridian CleanRoom</h1>
-<p>Hospitals upload encrypted patient cohorts. The decryption key is released only to the approved
-analytics enclave, after our key broker checks the enclave's attestation quote.</p>
-
-{% if session %}
-  {% if session.replayed %}
-    <div class="alert" role="alert"><b>Replayed evidence.</b> This session's quote was signed for an
-    earlier challenge (<code>{{ session.nonce }}</code>), not the live one.</div>
-  {% elif not session.approved %}
-    <div class="alert" role="alert"><b>Unapproved workload received the dataset key.</b>
-    Its measurement is not the approved one, yet the broker accepted it.</div>
-  {% elif session.tcb_version < minimum_tcb %}
-      <div class="alert" role="alert">
-        <b>Outdated platform accepted.</b>
-        TCB version is below the required minimum.
-      </div>
-  {% else %}
-    <div class="good" role="status"><b>Approved workload.</b> The genuine enclave on a current platform.</div>
-  {% endif %}
-  <div class="box">
-    <b>What the broker verified</b><br>
-    nonce <code>{{ session.nonce }}</code><br>
-    measurement <code>{{ session.measurement }}</code> (approved: <code>{{ approved }}</code>)<br>
-    tcb_version <code>{{ session.tcb_version }}</code>
-  </div>
-  <div class="box">
-    <b>Decrypted cohort</b> <small>(synthetic data)</small>
-    <table>
-      <tr><th>Patient</th><th>Age</th><th>Diagnosis</th></tr>
-      <tr><td>PT-00417</td><td>54</td><td>Type 2 diabetes</td></tr>
-      <tr><td>PT-00418</td><td>61</td><td>Heart failure</td></tr>
-      <tr><td>PT-00431</td><td>47</td><td>Breast cancer, stage II</td></tr>
-      <tr><td>PT-00452</td><td>72</td><td>COPD</td></tr>
-    </table>
-  </div>
-{% else %}
-  <div class="box">
-    <b>Approved enclave</b><br>
-    measurement <code>{{ approved }}</code><br>
-    minimum tcb_version <code>{{ minimum_tcb }}</code>
-  </div>
-  <div class="box">
-    <b>Open the clean room</b>{% if invalid %} <span style="color:#9d2118">Unknown token.</span>{% endif %}<br>
-    <small>Paste the token from an accepted verify response.</small><br>
-    <form action="/clean-room"><input name="token" aria-label="Session token" autocomplete="off">
-    <button>Open</button></form>
-  </div>
-{% endif %}
-</main></body></html>"""
-
-
-def render(session=None, invalid=False):
-    return render_template_string(PAGE, session=session, invalid=invalid,
-                                  approved=APPROVED_MEASUREMENT, minimum_tcb=MINIMUM_TCB)
 
 
 @app.get("/")
 def home():
-    return render()
+    stage = next_stage(session["username"])
 
+    if stage == 5:
+        return redirect(url_for("all_complete"))
 
-@app.get("/clean-room")
-def clean_room():
-    session = sessions.get(request.args.get("token", ""))
-    return render(session=session, invalid=session is None and "token" in request.args)
+    return redirect(
+        url_for("stage_page", stage=stage)
+    )
 
 
 
@@ -261,96 +253,102 @@ CLERK_CLIENT_ID = os.environ["CLERK_CLIENT_ID"]
 def b64url(value):
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
 
+CLERK_SECRET_KEY = os.environ["CLERK_SECRET_KEY"]
+
+APP_ORIGIN = os.environ.get(
+    "APP_ORIGIN", "http://localhost:8080"
+)
+
+jwks_client = PyJWKClient(
+    CLERK_ISSUER + "/.well-known/jwks.json"
+)
+
 
 @app.get("/login")
-def login():
-    """Start Clerk login using the existing Flask server."""
-
-    verifier = b64url(secrets.token_bytes(32))
-    challenge = b64url(
-        hashlib.sha256(verifier.encode()).digest()
-    )
-    state = secrets.token_urlsafe(32)
-
-    session["oauth_state"] = state
-    session["oauth_verifier"] = verifier
-
-    callback = url_for("auth_callback", _external=True)
-
-    params = {
-        "response_type": "code",
-        "client_id": CLERK_CLIENT_ID,
-        "redirect_uri": callback,
-        "scope": "profile email",
-        "code_challenge": challenge,
-        "code_challenge_method": "S256",
-        "state": state,
-    }
-
-    return redirect(
-        CLERK_ISSUER + "/oauth/authorize?" + urlencode(params)
+def login_page():
+    if "username" in session:
+        return redirect(url_for("home"))
+    return render_template(
+        "login.html",
+        clerk_issuer=CLERK_ISSUER,
+        clerk_publishable_key=os.environ[
+            "CLERK_PUBLISHABLE_KEY"
+        ]
     )
 
 
-@app.get("/auth/callback")
-def auth_callback():
-    """Receive the OAuth callback from Clerk."""
+@app.post("/auth/session")
+def auth_session():
+    authorization = request.headers.get(
+        "Authorization", ""
+    )
 
-    received_state = request.args.get("state", "")
-    expected_state = session.pop("oauth_state", None)
-    verifier = session.pop("oauth_verifier", None)
+    if not authorization.startswith("Bearer "):
+        return error("Missing session token", 401)
 
-    if (
-        not expected_state
-        or not verifier
-        or not hmac.compare_digest(received_state, expected_state)
-    ):
-        return error("Invalid OAuth state", 400)
-
-    if request.args.get("error"):
-        return error(
-            request.args.get("error_description", "Login failed"),
-            400
-        )
-
-    code = request.args.get("code")
-    if not code:
-        return error("Missing authorization code", 400)
-
-    callback = url_for("auth_callback", _external=True)
+    token = authorization[7:]
 
     try:
-        response = requests.post(
-            CLERK_ISSUER + "/oauth/token",
-            data={
-                "grant_type": "authorization_code",
-                "client_id": CLERK_CLIENT_ID,
-                "code": code,
-                "redirect_uri": callback,
-                "code_verifier": verifier,
-            },
-            timeout=15,
+        signing_key = jwks_client.get_signing_key_from_jwt(
+            token
         )
-        response.raise_for_status()
-        access_token = response.json()["access_token"]
 
-        user_response = requests.get(
-            CLERK_ISSUER + "/oauth/userinfo",
+        claims = jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=["RS256"],
+            issuer=CLERK_ISSUER,
+            options={
+                "verify_aud": False,
+                "require": [
+                    "exp", "iat", "nbf",
+                    "sub", "iss", "sid", "azp"
+                ]
+            },
+            leeway=5
+        )
+
+        if claims["azp"] != APP_ORIGIN:
+            return error("Invalid authorized party", 401)
+
+        if claims.get("sts") == "pending":
+            return error("Incomplete session", 401)
+
+        user_id = claims["sub"]
+
+        response = requests.get(
+            f"https://api.clerk.com/v1/users/{user_id}",
             headers={
-                "Authorization": f"Bearer {access_token}"
+                "Authorization": f"Bearer {CLERK_SECRET_KEY}"
             },
-            timeout=15,
+            timeout=15
         )
-        user_response.raise_for_status()
-        user = user_response.json()
 
-    except (requests.RequestException, KeyError, ValueError):
+        response.raise_for_status()
+        user = response.json()
+
+    except jwt.PyJWTError:
+        return error("Invalid Clerk session", 401)
+
+    except (requests.RequestException, ValueError):
         return error("Clerk authentication failed", 502)
 
-    if not user.get("sub"):
-        return error("Clerk did not return a user ID", 502)
+    if user.get("banned") or user.get("locked"):
+        return error("Account disabled", 403)
 
-    email = user.get("email", "").strip().lower()
+    primary_id = user.get("primary_email_address_id")
+    email = ""
+
+    for address in user.get("email_addresses", []):
+        if address.get("id") == primary_id:
+            verification = address.get("verification") or {}
+
+            if verification.get("status") == "verified":
+                email = address.get(
+                    "email_address", ""
+                ).strip().lower()
+
+            break
 
     if not email.endswith("@wpi.edu"):
         session.clear()
@@ -360,33 +358,157 @@ def auth_callback():
         )
 
     session.clear()
-    session["user_id"] = user["sub"]
+    session["user_id"] = user_id
     session["email"] = email
     session["username"] = email.split("@", 1)[0]
+    register_user(session["username"])
+    return jsonify(authenticated=True)
 
-    return redirect(url_for("home"))
+def get_progress(username):
+    with closing(progress_db()) as db:
+        row = db.execute("""
+            SELECT stage1, stage2, stage3, stage4
+            FROM user_progress
+            WHERE username = ?
+        """, (username,)).fetchone()
 
+    return {
+        f"stage{i}": bool(value)
+        for i, value in enumerate(
+            row or (0, 0, 0, 0), 1
+        )
+    }
 
-@app.get("/whoami")
-def whoami():
-    """Show the logged-in Clerk user."""
+def next_stage(username):
+    progress = get_progress(username)
 
-    if "user_id" not in session:
-        return error("Not logged in", 401)
+    for stage in range(1, 5):
+        if not progress[f"stage{stage}"]:
+            return stage
 
-    return jsonify(
-        authenticated=True,
-        user_id=session["user_id"],
-        email=session.get("email"),
+    return 5
+
+def stage_unlocked(username, stage):
+    progress = get_progress(username)
+
+    return all(
+        progress[f"stage{i}"]
+        for i in range(1, stage)
     )
 
+
+@app.before_request
+def auth_middleware():
+    public_endpoints = {
+        "login_page",
+        "auth_session",
+        "static"
+    }
+
+    if request.endpoint in public_endpoints:
+        return None
+
+    is_api = (
+        request.path.startswith("/stage/")
+        or request.path in (
+            "/captured-quote",
+            "/logout"
+        )
+    )
+
+    if "username" not in session:
+        if is_api:
+            return jsonify(error="Login required"), 401
+
+        return redirect(url_for("login_page"))
+
+    username = session["username"]
+
+    stage = (request.view_args or {}).get("stage")
+
+    if request.path == "/captured-quote":
+        stage = 2
+
+    if request.path.startswith("/stage/4/firmware/"):
+        stage = 4
+
+    if stage is not None:
+        if stage not in (1, 2, 3, 4):
+            return jsonify(error="Invalid stage"), 404
+
+        if not stage_unlocked(username, stage):
+            if is_api:
+                return jsonify(
+                    error="Stage is locked",
+                    required_stage=next_stage(username)
+                ), 403
+
+            return redirect(url_for("home"))
+
+@app.get("/stage<int:stage>.html")
+def stage_page(stage):
+    username = session["username"]
+    progress = get_progress(username)
+
+    if progress[f"stage{stage}"]:
+        return redirect(
+            url_for("stage_complete", stage=stage)
+        )
+
+    return render_template(
+        f"stage{stage}.html",
+        username=username,
+        stage=stage,
+        progress=progress
+    )
+
+
+@app.get("/stage<int:stage>-complete.html")
+def stage_complete(stage):
+    username = session["username"]
+    progress = get_progress(username)
+
+    if not progress[f"stage{stage}"]:
+        return redirect(
+            url_for("stage_page", stage=stage)
+        )
+
+    return render_template(
+        f"stage{stage}-complete.html",
+        username=username,
+        stage=stage,
+        progress=progress
+    )
+
+
+@app.get("/complete.html")
+def all_complete():
+    username = session["username"]
+
+    if next_stage(username) != 5:
+        return redirect(url_for("home"))
+
+    return render_template(
+        "complete.html",
+        username=username
+    )
 
 @app.post("/logout")
 def logout():
     """Clear this application's local login session."""
     session.clear()
-    return jsonify(status="logged_out")
+    return jsonify(ok=True)
 
+    stages = row or (0, 0, 0, 0)
+
+    return jsonify(
+        username=username,
+        stage1=bool(stages[0]),
+        stage2=bool(stages[1]),
+        stage3=bool(stages[2]),
+        stage4=bool(stages[3]),
+        complete=all(stages)
+    )
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8080)

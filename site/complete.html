@@ -1,0 +1,60 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>All Stages Complete</title>
+
+    <style>
+        .logout-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #dc2626;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .logout-btn:hover {
+            background: #b91c1c;
+        }
+    </style>
+</head>
+<body>
+
+    <button onclick="logout()" class="logout-btn">
+        Logout
+    </button>
+
+    <h1>Congratulations, {{ username }}!</h1>
+
+    <h2>All Stages Completed</h2>
+    <p>Your progress has been saved successfully.</p>
+
+    <script>
+        async function logout() {
+            try {
+                const response = await fetch("/logout", {
+                    method: "POST"
+                });
+
+                if (!response.ok) {
+                    alert("Logout failed.");
+                    return;
+                }
+
+                window.location.replace("/login?logout=1");
+
+            } catch (error) {
+                console.error(error);
+                alert("Logout failed.");
+            }
+        }
+    </script>
+
+</body>
+</html>
