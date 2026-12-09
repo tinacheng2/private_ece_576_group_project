@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stage {{ stage }} Complete · Meridian Attestation Lab</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='retro.css') }}">
+</head>
+<body>
+
+    <header class="topbar">
+        <div class="brand">
+            Meridian Health
+            <small>Attestation Lab · Terminal 576</small>
+        </div>
+
+        <nav class="topnav">
+            <a href="/">Lab index</a>
+            {% for i in range(1, 5) %}
+                {% if progress['stage' ~ i] %}
+                    <a href="/stage{{ i }}-complete.html">Stage {{ i }} ✓</a>
+                {% else %}
+                    <span class="locked">Stage {{ i }} [lock]</span>
+                {% endif %}
+            {% endfor %}
+            <a href="/portal">Patient portals</a>
+            <span>{{ username }}</span>
+            <button type="button" class="logout-btn" onclick="logout()">Log out</button>
+        </nav>
+    </header>
+
+    <main class="wrap">
+        <div class="page-head">
+            <div>
+                <h1>Stage {{ stage }} Complete</h1>
+
+            </div>
+            <span class="status-badge open">Accepted</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <section class="panel">
+                    <h2>What happens next</h2>
+                    <ol class="steps">
+                        <li>
+                            Find <code>portal_key</code> in the JSON returned by
+                            <code>POST /stage/{{ stage }}/verify</code>.
+                        </li>
+                        <li>
+                            Open the Stage {{ stage }} patient portal and paste
+                            that key into the sign-in form.
+                        </li>
+                        <li>
+                            Read the chart.
+                        </li>
+                    </ol>
+                    <div class="btn-row">
+                        <a class="btn" href="/portal/{{ stage }}">
+                            Open Stage {{ stage }} portal
+                        </a>
+                        <a class="btn secondary" href="/portal">
+                            All portals
+                        </a>
+                    </div>
+                </section>
+            </div>
+
+            <aside>
+                <section class="panel">
+                    <h2>Progress</h2>
+                    <div class="progress-chips">
+                        {% for i in range(1, 5) %}
+                            <span class="chip {% if progress['stage' ~ i] %}done{% endif %}">
+                                Stage {{ i }}{% if progress['stage' ~ i] %} ✓{% endif %}
+                            </span>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <h2>Continue</h2>
+                    {% if stage < 4 %}
+                        <p class="muted small">
+                            Stage {{ stage + 1 }} is now unlocked in the lab.
+                        </p>
+                        <a class="btn" href="/stage{{ stage + 1 }}.html">
+                            Go to Stage {{ stage + 1 }}
+                        </a>
+                    {% else %}
+                        <p class="muted small">
+                            All four attestation stages are complete.
+                        </p>
+                        <a class="btn" href="/complete.html">
+                            Finish the lab
+                        </a>
+                    {% endif %}
+                </section>
+            </aside>
+        </div>
+    </main>
+
+    <div class="footer-rule"></div>
+    <footer>
+        Meridian Health
+    </footer>
+
+    <script>
+        async function logout() {
+            try {
+                const response = await fetch("/logout", { method: "POST" });
+                if (!response.ok) {
+                    alert("Logout failed.");
+                    return;
+                }
+                window.location.replace("/login?logout=1");
+            } catch (error) {
+                console.error(error);
+                alert("Logout failed.");
+            }
+        }
+    </script>
+
+</body>
+</html>

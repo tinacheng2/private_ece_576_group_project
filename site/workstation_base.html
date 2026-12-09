@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Meridian Attestation Lab{% endblock %}</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="{{ url_for('static', filename='retro.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='workstation.css') }}">
+</head>
+<body class="workstation-body">
+
+    <canvas id="workstation-canvas" aria-hidden="true"></canvas>
+
+    <div id="crt-screen" class="crt-screen">
+        <div class="crt-glare" aria-hidden="true"></div>
+        <div class="crt-content">
+            <div class="fallback-toolbar">
+                <span>ATTENDANT TERMINAL</span>
+                <button type="button" data-hint-toggle
+                        onclick="toggleHints()">Show hints</button>
+                <button type="button" data-ws-action="code">Open notepad</button>
+            </div>
+            {% block screen %}{% endblock %}
+        </div>
+    </div>
+
+    <div class="workstation-hud" id="workstation-hud">
+        <span class="hud-label">TERMINAL 576</span>
+        <button type="button" data-ws-action="monitor">Screen</button>
+        <button type="button" data-ws-action="code">Notepad</button>
+        <button type="button" id="hint-toggle" data-hint-toggle
+                onclick="toggleHints()">Show hints</button>
+        <button type="button" onclick="logout()">Log out</button>
+    </div>
+
+    <div class="focus-toolbar" id="focus-toolbar" hidden>
+        <span class="focus-label" id="focus-label">RECORD</span>
+        <button type="button" id="focus-copy" hidden>Copy code</button>
+        <button type="button" id="focus-close">Return to desk</button>
+    </div>
+
+    <div class="ws-boot" id="ws-boot">
+        <span>MERIDIAN 286</span>
+        <small>LOADING ATTENDANT TERMINAL ...</small>
+    </div>
+
+    <div id="hint-notes" class="notes-wrap ws-hint-drawer" hidden>
+        {% for hint in hints|default([]) %}
+            <div class="sticky">
+                <span class="note-label">{{ hint.label }}</span>
+                <p>{{ hint.text }}</p>
+            </div>
+        {% endfor %}
+    </div>
+
+    <div id="code-fallback" class="code-fallback" hidden>
+        <div class="btn-row" style="justify-content: space-between;">
+            <h2>{{ code_title|default('Broker logic') }}</h2>
+            <button class="btn secondary" type="button"
+                    onclick="document.getElementById('code-fallback').hidden = true">
+                Close
+            </button>
+        </div>
+        <pre class="code-block"><code>{{ code|default('') }}</code></pre>
+    </div>
+
+    {% if drawer_quote %}
+    <div id="drawer-fallback" class="code-fallback" hidden>
+        <div class="btn-row" style="justify-content: space-between;">
+            <h2>Top drawer</h2>
+            <div class="btn-row">
+                <button class="btn secondary" type="button"
+                        onclick="copyText('drawer-json', this)">Copy JSON</button>
+                <button class="btn secondary" type="button"
+                        onclick="document.getElementById('drawer-fallback').hidden = true">
+                    Close
+                </button>
+            </div>
+        </div>
+        <pre class="code-block"><code id="drawer-json">{{ drawer_quote | tojson(indent=2) }}</code></pre>
+    </div>
+    {% endif %}
+
+    <script id="workstation-data" type="application/json">{{ {
+        'stage': stage|default(0),
+        'username': username|default(''),
+        'code': code|default(''),
+        'codeTitle': code_title|default('broker.py'),
+        'stickies': hints|default([]),
+        'labToken': lab_token|default(''),
+        'baseUrl': request.url_root.rstrip('/'),
+        'capturedQuote': drawer_quote|default(none)
+    } | tojson }}</script>
+    <script type="module" src="{{ url_for('static', filename='workstation.js') }}"></script>
+
+    <script>
+        function toggleHints() {
+            const notes = document.getElementById("hint-notes");
+            if (!notes) return;
+
+            const willShow = notes.hidden;
+            notes.hidden = !willShow;
+
+            document.querySelectorAll("[data-hint-toggle]").forEach((button) => {
+                button.textContent = willShow ? "Hide hints" : "Show hints";
+            });
+
+            if (window.meridianWorkstation) {
+                window.meridianWorkstation.setNotesVisible(willShow);
+            }
+        }
+
+        async function copyText(id, button) {
+            const node = document.getElementById(id);
+            if (!node) return;
+
+            const text = node.textContent.trim();
+
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch (error) {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                document.execCommand("copy");
+            }
+
+            if (button) {
+                const old = button.textContent;
+                button.textContent = "Copied";
+                setTimeout(() => { button.textContent = old; }, 1200);
+            }
+        }
+
+        async function logout() {
+            try {
+                const response = await fetch("/logout", { method: "POST" });
+                if (!response.ok) {
+                    alert("Logout failed.");
+                    return;
+                }
+                window.location.replace("/login?logout=1");
+            } catch (error) {
+                console.error(error);
+                alert("Logout failed.");
+            }
+        }
+
+        // If WebGL never comes up, the Notepad button still opens readable
+        // code.  When the module is live it owns these buttons.
+        document.querySelectorAll("[data-ws-action]").forEach((button) => {
+            button.addEventListener("click", () => {
+                if (window.meridianWorkstation) return;
+                if (button.dataset.wsAction === "code") {
+                    const fallback = document.getElementById("code-fallback");
+                    if (fallback) fallback.hidden = !fallback.hidden;
+                }
+            });
+        });
+
+        // Never leave the boot card covering the terminal if the WebGL module
+        // cannot load at all (bad network, blocked script, old browser).
+        setTimeout(() => {
+            if (window.meridianWorkstation) return;
+            if (document.body.classList.contains("workstation-fallback")) return;
+
+            document.body.classList.add("workstation-fallback");
+            const boot = document.getElementById("ws-boot");
+            if (boot) boot.remove();
+            const drawerFallback = document.getElementById("drawer-fallback");
+            if (drawerFallback) drawerFallback.hidden = false;
+            const screen = document.getElementById("crt-screen");
+            if (screen) {
+                screen.style.removeProperty("transform");
+                screen.style.removeProperty("width");
+                screen.style.removeProperty("height");
+            }
+        }, 8000);
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,602 @@
+{% extends "workstation_base.html" %}
+
+{% block title %}{{ portal.title }} · Meridian Health{% endblock %}
+
+{% block screen %}
+
+    <header class="topbar">
+        <div class="brand">
+            Meridian Health
+            <small>Clinical Records · Terminal 576</small>
+        </div>
+
+        <nav class="topnav">
+            <a href="/">Lab index</a>
+            {% for i in range(1, 5) %}
+                {% if progress['stage' ~ i] %}
+                    <a href="/stage{{ i }}-complete.html">Stage {{ i }} ✓</a>
+                {% else %}
+                    <span class="locked">Stage {{ i }} [lock]</span>
+                {% endif %}
+            {% endfor %}
+            <a href="/portal">Patient portals</a>
+            <span>{{ username }}</span>
+            <button type="button" class="logout-btn" onclick="logout()">Log out</button>
+        </nav>
+    </header>
+
+    <main class="wrap">
+        <div class="page-head">
+            <div>
+                <h1>{{ portal.title }}</h1>
+                <p class="lede">{{ portal.description }}</p>
+            </div>
+            {% if unlocked %}
+                <span class="status-badge open">Unlocked</span>
+            {% else %}
+                <span class="status-badge">Locked</span>
+            {% endif %}
+        </div>
+
+        {% if error %}
+            <div class="alert"><strong>Denied.</strong> {{ error }}</div>
+        {% endif %}
+
+        {% if not unlocked %}
+
+            <div class="two-col">
+                <div>
+                    <section class="panel">
+                        <h2>Portal sign-in</h2>
+                        <p>
+                            This portal is protected by a per-account access key.
+                        </p>
+
+                        <form method="post" action="/portal/{{ stage }}/login">
+                            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+
+                            <div class="field">
+                                <label for="key">Portal access key</label>
+                                <input type="text" id="key" name="key"
+                                       placeholder="ACCESS-{{ stage }}-XXXXXXXXXXXX"
+                                       autocomplete="off" spellcheck="false"
+                                       required>
+                            </div>
+
+                            <div class="btn-row">
+                                <button class="btn" type="submit">Unlock portal</button>
+                                <a class="btn secondary" href="/stage{{ stage }}.html">
+                                    Open Stage {{ stage }} briefing
+                                </a>
+                            </div>
+                        </form>
+                    </section>
+
+                </div>
+
+                <aside>
+                    <section class="panel">
+                        <h2>Night desk</h2>
+                        <p class="muted small">
+                            The previous attendant's login details are pinned
+                            to the monitor. Use <strong>Show hints</strong> in
+                            the lower-left corner, or click the paper notes.
+                        </p>
+                        <p class="muted small">
+                            The verifier source is on the notepad in front of
+                            the monitor. Click it to read the code clearly.
+                        </p>
+                    </section>
+
+                    <section class="panel">
+                        <h2>Progress</h2>
+                        <div class="progress-chips">
+                            {% for i in range(1, 5) %}
+                                <span class="chip {% if progress['stage' ~ i] %}done{% endif %}">
+                                    Stage {{ i }}{% if progress['stage' ~ i] %} ✓{% endif %}
+                                </span>
+                            {% endfor %}
+                        </div>
+                    </section>
+                </aside>
+            </div>
+
+        {% else %}
+
+            <div class="flag-file">
+                <span class="flag-label">CTF flag recovered</span>
+                <div>
+                    <code class="flag-value" id="flag-value">FLAG : {{ flag }}</code>
+                    <button class="copy-btn" type="button"
+                            onclick="copyText('flag-value', this)">Copy flag</button>
+                </div>
+            </div>
+
+            <div class="panel panel-tight">
+                <div class="btn-row">
+                    <a class="btn secondary" href="/portal">All portals</a>
+                    <a class="btn secondary" href="/">Lab index</a>
+                    <a class="btn secondary" href="/stage{{ stage }}.html">
+                        Stage {{ stage }} briefing
+                    </a>
+                    <form method="post" action="/portal/{{ stage }}/lock"
+                          style="margin:0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+                        <button class="btn danger" type="submit">Lock portal</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="patient-banner">
+                <div>
+                    <span class="pid">{{ patient.id }}</span>
+                    <h2>{{ patient.name }}</h2>
+                </div>
+                <div class="patient-meta">
+                    <div><strong>DOB</strong> {{ patient.dob }}</div>
+                    <div><strong>Sex</strong> {{ patient.sex }}</div>
+                    <div><strong>MRN</strong> {{ patient.mrn }}</div>
+                    <div><strong>Phone</strong> {{ patient.phone }}</div>
+                    <div><strong>Address</strong> {{ patient.address }}</div>
+                    <div><strong>PCP</strong> {{ patient.primary_care }}</div>
+                </div>
+            </div>
+
+            {% if stage == 3 %}
+
+                <div class="stat-grid">
+                    <div class="stat">
+                        <span class="label">Account balance</span>
+                        <span class="value">{{ financials.balance }}</span>
+                    </div>
+                    <div class="stat">
+                        <span class="label">Insurance</span>
+                        <span class="value">{{ financials.insurance.plan }}</span>
+                    </div>
+                    <div class="stat">
+                        <span class="label">Member ID</span>
+                        <span class="value">{{ financials.insurance.member_id }}</span>
+                    </div>
+                    <div class="stat">
+                        <span class="label">Financial aid</span>
+                        <span class="value">{{ financials.financial_aid.status }}</span>
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <div>
+                        <section class="panel">
+                            <h2>Claims</h2>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>DOS</th>
+                                            <th>CPT</th>
+                                            <th>Description</th>
+                                            <th>Billed</th>
+                                            <th>Allowed</th>
+                                            <th>Insurance paid</th>
+                                            <th>Patient resp.</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for claim in financials.claims %}
+                                            <tr>
+                                                <td class="nowrap">{{ claim.dos }}</td>
+                                                <td>{{ claim.cpt }}</td>
+                                                <td>{{ claim.description }}</td>
+                                                <td class="nowrap">{{ claim.billed }}</td>
+                                                <td class="nowrap">{{ claim.allowed }}</td>
+                                                <td class="nowrap">{{ claim.insurance_paid }}</td>
+                                                <td class="nowrap">{{ claim.patient_resp }}</td>
+                                                <td>{{ claim.status }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Payments</h2>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Method</th>
+                                            <th>Amount</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for date, method, amount, status in financials.payments %}
+                                            <tr>
+                                                <td class="nowrap">{{ date }}</td>
+                                                <td>{{ method }}</td>
+                                                <td class="nowrap">{{ amount }}</td>
+                                                <td>{{ status }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Account notes</h2>
+                            <p>{{ patient.notes[0] }}</p>
+                            <p>{{ patient.notes[1] }}</p>
+                            <div class="chart-secret">FLAG : {{ flag }}</div>
+                        </section>
+                    </div>
+
+                    <aside>
+                        <section class="panel">
+                            <h2>Insurance</h2>
+                            <dl class="kv">
+                                <dt>Payer</dt>
+                                <dd>{{ financials.insurance.payer }}</dd>
+                                <dt>Plan</dt>
+                                <dd>{{ financials.insurance.plan }}</dd>
+                                <dt>Member ID</dt>
+                                <dd>{{ financials.insurance.member_id }}</dd>
+                                <dt>Group</dt>
+                                <dd>{{ financials.insurance.group }}</dd>
+                                <dt>Effective</dt>
+                                <dd>{{ financials.insurance.effective }}</dd>
+                                <dt>Status</dt>
+                                <dd>{{ financials.insurance.status }}</dd>
+                            </dl>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Aging</h2>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Bucket</th>
+                                            <th>Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for bucket, amount in financials.aging %}
+                                            <tr>
+                                                <td>{{ bucket }}</td>
+                                                <td class="nowrap">{{ amount }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Guarantor</h2>
+                            <dl class="kv">
+                                <dt>Name</dt>
+                                <dd>{{ financials.guarantor.name }}</dd>
+                                <dt>Relationship</dt>
+                                <dd>{{ financials.guarantor.relationship }}</dd>
+                                <dt>Address</dt>
+                                <dd>{{ financials.guarantor.address }}</dd>
+                                <dt>Phone</dt>
+                                <dd>{{ financials.guarantor.phone }}</dd>
+                            </dl>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Financial aid</h2>
+                            <dl class="kv">
+                                <dt>Application</dt>
+                                <dd>{{ financials.financial_aid.application }}</dd>
+                                <dt>Status</dt>
+                                <dd>{{ financials.financial_aid.status }}</dd>
+                                <dt>Submitted</dt>
+                                <dd>{{ financials.financial_aid.submitted }}</dd>
+                                <dt>Requested</dt>
+                                <dd>{{ financials.financial_aid.requested }}</dd>
+                                <dt>Documents needed</dt>
+                                <dd>{{ financials.financial_aid.documents_needed }}</dd>
+                            </dl>
+                        </section>
+                    </aside>
+                </div>
+
+            {% elif stage == 4 %}
+
+                <div class="two-col">
+                    <div>
+                        <section class="panel">
+                            <h2>Write a prescription</h2>
+                            <p class="muted small">
+                                This form writes to the lab's prescription
+                                table. It never leaves this server.
+                            </p>
+                            <form method="post" action="/portal/4/prescribe">
+                                <input type="hidden" name="csrf_token" value="{{ csrf }}">
+
+                                <div class="field">
+                                    <label for="drug">Drug</label>
+                                    <input type="text" id="drug" name="drug"
+                                           maxlength="120" required
+                                           placeholder="e.g. Albuterol">
+                                </div>
+
+                                <div class="field-row">
+                                    <div class="field">
+                                        <label for="dose">Dose</label>
+                                        <input type="text" id="dose" name="dose"
+                                               maxlength="60" required
+                                               placeholder="e.g. 90 mcg">
+                                    </div>
+                                    <div class="field">
+                                        <label for="frequency">Frequency</label>
+                                        <input type="text" id="frequency" name="frequency"
+                                               maxlength="60" required
+                                               placeholder="e.g. every 4-6 hours as needed">
+                                    </div>
+                                </div>
+
+                                <div class="field-row">
+                                    <div class="field">
+                                        <label for="quantity">Quantity</label>
+                                        <input type="text" id="quantity" name="quantity"
+                                               maxlength="40" required
+                                               placeholder="e.g. 1 inhaler">
+                                    </div>
+                                    <div class="field">
+                                        <label for="refills">Refills (0-12)</label>
+                                        <input type="number" id="refills" name="refills"
+                                               min="0" max="12" value="0" required>
+                                    </div>
+                                </div>
+
+                                <div class="field">
+                                    <label for="instructions">Instructions</label>
+                                    <textarea id="instructions" name="instructions"
+                                              maxlength="400" required
+                                              placeholder="Inhale two puffs every four to six hours as needed."></textarea>
+                                </div>
+
+                                <button class="btn" type="submit">Sign prescription</button>
+                            </form>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Prescription history</h2>
+                            {% if prescriptions %}
+                                <div class="table-wrap">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Written</th>
+                                                <th>Drug</th>
+                                                <th>Dose</th>
+                                                <th>Frequency</th>
+                                                <th>Qty</th>
+                                                <th>Refills</th>
+                                                <th>Instructions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for rx in prescriptions %}
+                                                <tr>
+                                                    <td class="nowrap">{{ rx.created_at }}</td>
+                                                    <td>{{ rx.drug }}</td>
+                                                    <td>{{ rx.dose }}</td>
+                                                    <td>{{ rx.frequency }}</td>
+                                                    <td>{{ rx.quantity }}</td>
+                                                    <td>{{ rx.refills }}</td>
+                                                    <td>{{ rx.instructions }}</td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <p class="empty">No prescriptions signed yet.</p>
+                            {% endif %}
+                        </section>
+                    </div>
+
+                    <aside>
+                        <section class="panel">
+                            <h2>Pharmacy authorization</h2>
+                            <p class="muted small">
+                                Release authorization attached to this
+                                patient's prescribing profile.
+                            </p>
+                            <div class="chart-secret">FLAG : {{ flag }}</div>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Current medications</h2>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Drug</th>
+                                            <th>Dose</th>
+                                            <th>Sig</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for med in patient.current_medications %}
+                                            <tr>
+                                                <td>{{ med.name }}</td>
+                                                <td>{{ med.dose }}</td>
+                                                <td>{{ med.sig }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Problem list</h2>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Code</th>
+                                            <th>Description</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for dx in patient.diagnoses %}
+                                            <tr>
+                                                <td>{{ dx.code }}</td>
+                                                <td>{{ dx.text }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p>
+                                {% for allergy in patient.allergies %}
+                                    <span class="tag">{{ allergy }}</span>
+                                {% endfor %}
+                            </p>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Clinical notes</h2>
+                            {% for note in patient.notes %}
+                                <p>{{ note }}</p>
+                            {% endfor %}
+                        </section>
+                    </aside>
+                </div>
+
+            {% else %}
+
+                <div class="two-col">
+                    <div>
+                        <section class="panel">
+                            <h2>Problem list</h2>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Code</th>
+                                            <th>Description</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for dx in patient.diagnoses %}
+                                            <tr>
+                                                <td>{{ dx.code }}</td>
+                                                <td>{{ dx.text }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Medications</h2>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Drug</th>
+                                            <th>Dose</th>
+                                            <th>Sig</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for med in patient.medications %}
+                                            <tr>
+                                                <td>{{ med.name }}</td>
+                                                <td>{{ med.dose }}</td>
+                                                <td>{{ med.sig }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Clinical notes</h2>
+                            {% for note in patient.notes %}
+                                <p>{{ note }}</p>
+                            {% endfor %}
+                            {% if stage == 2 %}
+                                <div class="chart-secret">FLAG : {{ flag }}</div>
+                            {% endif %}
+                        </section>
+
+                        <section class="panel">
+                            <h2>Appointments</h2>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Clinic</th>
+                                            <th>Provider</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for date, clinic, provider in patient.appointments %}
+                                            <tr>
+                                                <td class="nowrap">{{ date }}</td>
+                                                <td>{{ clinic }}</td>
+                                                <td>{{ provider }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    </div>
+
+                    <aside>
+                        <section class="panel">
+                            <h2>Allergies</h2>
+                            <p>
+                                {% for allergy in patient.allergies %}
+                                    <span class="tag">{{ allergy }}</span>
+                                {% else %}
+                                    <span class="tag neutral">No known allergies</span>
+                                {% endfor %}
+                            </p>
+                        </section>
+
+                        <section class="panel">
+                            <h2>Vitals</h2>
+                            <dl class="kv">
+                                {% for label, value in patient.vitals %}
+                                    <dt>{{ label }}</dt>
+                                    <dd>{{ value }}</dd>
+                                {% endfor %}
+                            </dl>
+                        </section>
+
+                        {% if stage == 1 %}
+                            <section class="panel">
+                                <h2>Release note</h2>
+                                <div class="chart-secret">FLAG : {{ flag }}</div>
+                            </section>
+                        {% endif %}
+                    </aside>
+                </div>
+
+            {% endif %}
+
+        {% endif %}
+    </main>
+
+    <div class="footer-rule"></div>
+    <footer>
+        Meridian Health
+    </footer>
+
+{% endblock %}

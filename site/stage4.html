@@ -1,128 +1,88 @@
+{% extends "stage_base.html" %}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Stage {{ stage }}</title>
+{% block title %}Stage 4 · Platform Rollback{% endblock %}
 
-    <style>
-        .user-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 15px;
-            background: #f4f4f4;
-            border-bottom: 1px solid #ddd;
-        }
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Roll It Back</h1>
 
-        .logout-btn {
-            background: #dc2626;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 14px;
-        }
+    </div>
+</div>
 
-        .logout-btn:hover {
-            background: #b91c1c;
-        }
+<div class="two-col">
+    <div>
+        <section class="panel">
+            <h2>Situation report</h2>
+            <p>
+                The firmware archive contains signed images for TCB 3 through
+                6. The updater's minimum is 6. The broker's minimum is 7. That
+                mismatch means the platform can be moved backwards.
+            </p>
+            <ul class="plain">
+                <li>Signed TCB 6 packages are still in the archive.</li>
+                <li>The firmware status endpoint reports the installed level.</li>
+                <li>The verifier source is on the notepad. Read the TCB branch.</li>
+            </ul>
+        </section>
 
-        nav {
-            display: flex;
-            gap: 20px;
-            padding: 15px;
-        }
-    </style>
-</head>
-<body>
+        <section class="panel">
+            <h2>Terminal pattern</h2>
+            <pre class="code-block"><code>export BASE="{{ request.url_root.rstrip('/') }}"
+export LAB="{{ lab_token }}"
 
-    <div class="user-header">
-        <span>Welcome, {{ username }}</span>
+# Inspect the archive and the installed firmware level.
+curl -sS -H "X-Lab-Token: $LAB" \
+  "$BASE/stage/4/firmware/archive" | jq .
+curl -sS -H "X-Lab-Token: $LAB" \
+  "$BASE/stage/4/firmware/status"
 
-        <button onclick="logout()" class="logout-btn">
-            Logout
-        </button>
+# Install a package, take a quote, and submit it.
+curl -sS -X POST \
+  -H "X-Lab-Token: $LAB" \
+  -H "Content-Type: application/json" \
+  -d "$PKG" "$BASE/stage/4/firmware/install"
+
+curl -sS -H "X-Lab-Token: $LAB" \
+  "$BASE/stage/4/quote?nonce=$NONCE&amp;workload=allowed" &gt; quote.json
+
+curl -sS -X POST \
+  -H "X-Lab-Token: $LAB" \
+  -H "Content-Type: application/json" \
+  -d @quote.json "$BASE/stage/4/verify"</code></pre>
+            <div class="token-box">
+                <span class="token-label">X-Lab-Token</span>
+                <code id="lab-token">{{ lab_token }}</code>
+                <button class="copy-btn" type="button"
+                        onclick="copyText('lab-token', this)">Copy</button>
+            </div>
+        </section>
     </div>
 
-    <nav>
-        {% for i in range(1, 5) %}
-            {% if progress['stage' ~ i] %}
-                <a href="/stage{{ i }}-complete.html">
-                    Stage {{ i }} ✓
-                </a>
-            {% elif i == stage %}
-                <a href="/stage{{ i }}.html">
-                    Stage {{ i }}
-                </a>
-            {% else %}
-                <span style="color: gray;">
-                    Stage {{ i }} 🔒
-                </span>
-            {% endif %}
-        {% endfor %}
-    </nav>
+    <aside>
+        <section class="panel">
+            <h2>Broker card</h2>
+            <dl class="kv">
+                <dt>Broker minimum TCB</dt>
+                <dd>7</dd>
+                <dt>Updater minimum TCB</dt>
+                <dd>6</dd>
+                <dt>Archive</dt>
+                <dd><code>GET /stage/4/firmware/archive</code></dd>
+                <dt>Install</dt>
+                <dd><code>POST /stage/4/firmware/install</code></dd>
+                <dt>Status</dt>
+                <dd><code>GET /stage/4/firmware/status</code></dd>
+                <dt>Verifier</dt>
+                <dd><code>POST /stage/4/verify</code></dd>
+            </dl>
+        </section>
 
-    <hr>
 
-    <h1>Stage {{ stage }}</h1>
-
-    <p>Complete the stage to unlock the next one.</p>
-
-    <!-- Add your existing stage content here -->
-
-    <p id="status">In progress...</p>
-
-    <script>
-        // Logout
-        async function logout() {
-            try {
-                const response = await fetch("/logout", {
-                    method: "POST"
-                });
-
-                if (!response.ok) {
-                    alert("Logout failed.");
-                    return;
-                }
-
-                window.location.replace("/login?logout=1");
-
-            } catch (error) {
-                console.error(error);
-                alert("Logout failed.");
-            }
-        }
-
-        // Check stage completion
-        async function checkProgress() {
-            try {
-                const response = await fetch("/stage/{{ stage }}/status");
-
-                if (response.status === 401) {
-                    window.location.replace("/login");
-                    return;
-                }
-
-                if (!response.ok) return;
-
-                const data = await response.json();
-
-                if (data.complete) {
-                    window.location.replace(
-                        "/stage{{ stage }}-complete.html"
-                    );
-                }
-
-            } catch (error) {
-                console.error(error);
-            }
-        }
-
-        const progressTimer = setInterval(checkProgress, 2000);
-        checkProgress();
-    </script>
-
-</body>
-</html>
+        <section class="panel">
+            <h2>After the key</h2>
+            <a class="btn" href="/portal/4">Open ePrescribing</a>
+        </section>
+    </aside>
+</div>
+{% endblock %}

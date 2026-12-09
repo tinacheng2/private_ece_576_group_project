@@ -9,6 +9,10 @@ services:
     environment:
       FLAG_SECRET: ${FLAG_SECRET:-change-me}
       DATABASE_PATH: /app/data/progress.db
+      # The image ships compiled verifiers, so these win over the local-dev
+      # values that may be present in .env.
+      STUDENT_DIR: /student
+      VERIFIER_SUFFIX: .pyc
     volumes:
       - progress_data:/app/data
     ports:

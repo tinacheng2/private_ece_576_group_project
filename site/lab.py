@@ -8,6 +8,34 @@ MODIFIED_MEASUREMENT = "abcd123499999999"
 # Some unrelated program.
 UNAPPROVED_MEASUREMENT = "ffff000011112222"
 
+# Stage 3: the measurement is a SHA-1 digest of the build string.  The broker
+# trusts every build in the 1.4.x patch line, but it only compares the first
+# 24 bits (6 hex characters) of the digest.  That leaves a birthday-sized
+# collision space: 4096 approved fingerprints inside 16,777,216 values.
+S3_FAMILY_PREFIX = "meridian-analytics-1.4"
+S3_PATCH_COUNT = 4096
+S3_PREFIX_HEX = 6
+S3_DEBUG_BUILD = f"{S3_FAMILY_PREFIX}.2+debug"
+S3_REFERENCE_BUILD = f"{S3_FAMILY_PREFIX}.2"
+
+
+def s3_measurement(build):
+    """The (simulated) hardware measurement of a build."""
+    return hashlib.sha1(build.encode("utf-8")).hexdigest()
+
+
+S3_APPROVED_BUILDS = tuple(
+    f"{S3_FAMILY_PREFIX}.{patch}" for patch in range(S3_PATCH_COUNT)
+)
+S3_APPROVED_MEASUREMENTS = frozenset(
+    s3_measurement(build) for build in S3_APPROVED_BUILDS
+)
+S3_APPROVED_PREFIXES = frozenset(
+    measurement[:S3_PREFIX_HEX]
+    for measurement in S3_APPROVED_MEASUREMENTS
+)
+S3_REFERENCE_MEASUREMENT = s3_measurement(S3_REFERENCE_BUILD)
+
 AVAILABLE_TCB = (3, 4, 5, 6, 7)
 UPDATER_MINIMUM_TCB = 6
 

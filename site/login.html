@@ -2,31 +2,47 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
-    <title>ECE 576 Login</title>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Sign-In · Meridian Health</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='retro.css') }}">
     <style>
-        body {
-            margin: 0;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: #f2f5f4;
-            font-family: Arial, sans-serif;
-        }
-
         .cl-footerAction {
             display: none !important;
         }
     </style>
 </head>
 
-<body>
+<body class="login-body">
 
-    <div id="sign-in"></div>
+    <div class="login-frame">
+        <section class="login-copy">
+            <span class="login-stamp">Authorized staff only</span>
+            <div class="brand" style="background:#191710; margin-bottom:14px;">
+                Meridian Health
+                <small>Attestation Lab · Terminal 576</small>
+            </div>
+
+            <h1>Clinical Systems Sign-In</h1>
+            <p class="lede">Sign in with your WPI account.</p>
+        </section>
+
+        <section class="login-side">
+            <h2>Staff authentication</h2>
+
+            <div id="sign-in"></div>
+
+            <hr>
+
+            <dl class="kv">
+                <dt>Terminal</dt>
+                <dd>MERIDIAN-576</dd>
+                <dt>Service</dt>
+                <dd>Attestation lab</dd>
+                <dt>Status</dt>
+                <dd>Awaiting credentials</dd>
+            </dl>
+        </section>
+    </div>
 
     <script>
         const publishableKey = {{ clerk_publishable_key | tojson }};
@@ -115,7 +131,41 @@
                         signUpForceRedirectUrl: "/login",
 
                         appearance: {
+                            variables: {
+                                colorPrimary: "#8a2f1d",
+                                colorBackground: "#fffdf2",
+                                colorText: "#191710",
+                                colorInputBackground: "#fffdf2",
+                                colorInputText: "#191710",
+                                borderRadius: "0px",
+                                fontFamily: '"Courier New", Courier, monospace',
+                                fontSize: "14px"
+                            },
                             elements: {
+                                card: {
+                                    boxShadow: "none",
+                                    border: "2px solid #191710",
+                                    backgroundColor: "#fffdf2"
+                                },
+                                headerTitle: {
+                                    fontFamily: '"Courier New", Courier, monospace',
+                                    textTransform: "uppercase",
+                                    letterSpacing: "0.06em"
+                                },
+                                formButtonPrimary: {
+                                    backgroundColor: "#d4a72c",
+                                    color: "#191710",
+                                    borderRadius: "0px",
+                                    border: "2px solid #191710",
+                                    boxShadow: "3px 3px 0 #191710",
+                                    textTransform: "uppercase",
+                                    letterSpacing: "0.08em"
+                                },
+                                formFieldInput: {
+                                    borderRadius: "0px",
+                                    border: "2px solid #191710",
+                                    backgroundColor: "#fffdf2"
+                                },
                                 footerAction: {
                                     display: "none"
                                 }

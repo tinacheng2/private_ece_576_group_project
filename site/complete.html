@@ -1,54 +1,129 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>All Stages Complete</title>
-
-    <style>
-        .logout-btn {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            background: #dc2626;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 14px;
-        }
-
-        .logout-btn:hover {
-            background: #b91c1c;
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab Complete · Meridian Attestation Lab</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='retro.css') }}">
 </head>
 <body>
 
-    <button onclick="logout()" class="logout-btn">
-        Logout
-    </button>
+    <header class="topbar">
+        <div class="brand">
+            Meridian Health
+            <small>Attestation Lab · Terminal 576</small>
+        </div>
 
-    <h1>Congratulations, {{ username }}!</h1>
+        <nav class="topnav">
+            <a href="/">Lab index</a>
+            <a href="/portal">Patient portals</a>
+            <span>{{ username }}</span>
+            <button type="button" class="logout-btn" onclick="logout()">Log out</button>
+        </nav>
+    </header>
 
-    <h2>All Stages Completed</h2>
-    <p>Your progress has been saved successfully.</p>
+    <main class="wrap">
+        <div class="page-head">
+            <div>
+                <h1>All Stages Complete</h1>
+
+            </div>
+            <span class="status-badge open">Complete</span>
+        </div>
+
+        <section class="panel" style="margin-bottom: 18px;">
+            <h2>Full walkthrough</h2>
+            <p>
+                Four-stage recording of the lab. It shows the broken check in
+                each verifier and the observation that makes the stage solvable.
+            </p>
+            <video
+                controls
+                preload="metadata"
+                playsinline
+                src="{{ url_for('demo_video') }}"
+                style="width: 100%; height: auto; display: block; background: #000; border: 2px solid #2a241a;"
+            ></video>
+            <p style="margin-top: 10px;">
+                <a href="{{ url_for('demo_video') }}">Open the recording directly</a>
+            </p>
+        </section>
+
+        <div class="two-col">
+            <div>
+                <section class="panel">
+                    <h2>Final checklist</h2>
+                    <ol class="steps">
+                        <li>
+                            Stage 1: obtained a fresh, genuine quote and used it
+                            to open the Patient Records portal.
+                        </li>
+                        <li>
+                            Stage 2: replayed a captured quote because the broker
+                            never checked freshness.
+                        </li>
+                        <li>
+                            Stage 3: found a birthday collision against a
+                            truncated SHA-1 fingerprint.
+                        </li>
+                        <li>
+                            Stage 4: downgraded to TCB 6 and replayed an old
+                            quote past the legacy shortcut.
+                        </li>
+                    </ol>
+                </section>
+
+                <section class="panel">
+                    <h2>Portals remain open</h2>
+                    <p>
+                        You can return to any patient portal from here.
+                    </p>
+                    <div class="btn-row">
+                        <a class="btn" href="/portal">Open patient portals</a>
+                        <a class="btn secondary" href="/">Back to lab index</a>
+                    </div>
+                </section>
+            </div>
+
+            <aside>
+                <section class="panel">
+                    <h2>Session record</h2>
+                    <dl class="kv">
+                        <dt>Student</dt>
+                        <dd>{{ username }}</dd>
+                        <dt>Stages complete</dt>
+                        <dd>4 of 4</dd>
+                        <dt>Status</dt>
+                        <dd>Finished</dd>
+                        <dt>Terminal</dt>
+                        <dd>MERIDIAN-576</dd>
+                    </dl>
+                </section>
+
+                <section class="panel">
+                    <h2>Session</h2>
+                    <button type="button" class="btn danger" onclick="logout()">
+                        End session
+                    </button>
+                </section>
+            </aside>
+        </div>
+    </main>
+
+    <div class="footer-rule"></div>
+    <footer>
+        Meridian Health
+    </footer>
 
     <script>
         async function logout() {
             try {
-                const response = await fetch("/logout", {
-                    method: "POST"
-                });
-
+                const response = await fetch("/logout", { method: "POST" });
                 if (!response.ok) {
                     alert("Logout failed.");
                     return;
                 }
-
                 window.location.replace("/login?logout=1");
-
             } catch (error) {
                 console.error(error);
                 alert("Logout failed.");

@@ -1,0 +1,576 @@
+/* Meridian Health - attendant workstation overlay.
+   The page itself lives inside a beige CRT.  Everything around it is the
+   3D scene from workstation.js.  No rounded corners. */
+
+body.workstation-body {
+    margin: 0;
+    height: 100vh;
+    overflow: hidden;
+    background: #0f0d09;
+}
+
+#workstation-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+}
+
+.crt-screen {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    width: 1000px;
+    height: 625px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--paper);
+    box-shadow: inset 0 0 90px rgba(0, 0, 0, .42);
+}
+
+.crt-screen.ws-hidden {
+    visibility: hidden;
+}
+
+.crt-content {
+    position: relative;
+    z-index: 2;
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: var(--paper);
+    scrollbar-color: var(--rust) var(--paper-2);
+    scrollbar-width: thin;
+}
+
+.crt-content::-webkit-scrollbar {
+    width: 13px;
+}
+
+.crt-content::-webkit-scrollbar-track {
+    background: #d9c89a;
+    border-left: 1px solid var(--line-soft);
+}
+
+.crt-content::-webkit-scrollbar-thumb {
+    background: var(--rust);
+    border: 2px solid #d9c89a;
+}
+
+.crt-glare {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(
+            0deg,
+            rgba(0, 0, 0, .10) 0,
+            rgba(0, 0, 0, .10) 1px,
+            transparent 1px,
+            transparent 4px
+        ),
+        radial-gradient(ellipse at 50% 45%, transparent 52%, rgba(0, 0, 0, .38) 100%);
+    mix-blend-mode: multiply;
+    opacity: .62;
+}
+
+.crt-glare::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -15%;
+    height: 18%;
+    background: linear-gradient(
+        180deg,
+        transparent,
+        rgba(220, 255, 220, .075),
+        transparent
+    );
+    animation: crt-sweep 9s linear infinite;
+}
+
+@keyframes crt-sweep {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(720%); }
+}
+
+/* The content is designed at 1000 x 625 and then scaled to the monitor
+   screen.  Tighten the normal page chrome so the terminal reads well. */
+.crt-screen .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    padding: 8px 12px;
+    gap: 8px;
+    border-bottom-width: 4px;
+}
+
+.crt-screen .brand {
+    padding: 4px 8px;
+    font-size: 14px;
+}
+
+.crt-screen .brand small {
+    margin-top: 2px;
+    font-size: 8px;
+}
+
+.crt-screen .topnav a,
+.crt-screen .topnav span,
+.crt-screen .logout-btn {
+    padding: 3px 6px;
+    font-size: 9px;
+}
+
+.crt-screen .wrap {
+    max-width: none;
+    padding: 12px 14px 30px;
+}
+
+.crt-screen .page-head {
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+}
+
+.crt-screen h1 {
+    font-size: 25px;
+}
+
+.crt-screen .lede {
+    font-size: 13.5px;
+}
+
+.crt-screen .panel {
+    padding: 11px 13px;
+    margin-bottom: 12px;
+    box-shadow: 3px 3px 0 rgba(25, 23, 16, .18);
+}
+
+.crt-screen .panel h2 {
+    margin-bottom: 8px;
+    padding-bottom: 5px;
+    font-size: 14px;
+}
+
+.crt-screen .two-col {
+    grid-template-columns: minmax(0, 1.2fr) minmax(225px, .8fr);
+    gap: 12px;
+}
+
+.crt-screen p,
+.crt-screen li,
+.crt-screen td {
+    font-size: 13.5px;
+}
+
+.crt-screen .small,
+.crt-screen .kv,
+.crt-screen table {
+    font-size: 11.5px;
+}
+
+.crt-screen pre,
+.crt-screen .code-block {
+    margin-bottom: 11px;
+    padding: 10px;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.crt-screen .code-block {
+    padding-top: 25px;
+}
+
+.crt-screen .code-block::before {
+    padding: 2px 8px;
+    font-size: 8px;
+}
+
+.crt-screen .steps li {
+    margin-bottom: 9px;
+    padding-left: 34px;
+    min-height: 24px;
+}
+
+.crt-screen .steps li::before {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+}
+
+.crt-screen .flag-file {
+    margin: 10px 0;
+    padding: 10px 14px;
+    outline-offset: 2px;
+    border-width: 3px;
+    box-shadow: 5px 5px 0 rgba(25, 23, 16, .25);
+}
+
+.crt-screen .flag-value {
+    font-size: 20px;
+}
+
+.crt-screen .stat-grid {
+    gap: 8px;
+    margin-bottom: 11px;
+}
+
+.crt-screen .stat {
+    padding: 7px 9px;
+}
+
+.crt-screen .stat .value {
+    font-size: 14px;
+}
+
+.crt-screen .patient-banner {
+    gap: 10px;
+    padding: 10px 13px;
+    margin-bottom: 12px;
+}
+
+.crt-screen .patient-banner h2 {
+    font-size: 19px;
+}
+
+.crt-screen .patient-meta {
+    min-width: 200px;
+    font-size: 10px;
+}
+
+.crt-screen .table-wrap {
+    margin-bottom: 10px;
+}
+
+.crt-screen th,
+.crt-screen td {
+    padding: 4px 6px;
+}
+
+.crt-screen .footer-rule {
+    margin: 16px auto 8px;
+}
+
+/* Toolbar shown only when the 3D scene is not available. */
+.fallback-toolbar {
+    display: none;
+}
+
+.fallback-toolbar span {
+    padding: 5px 8px;
+    background: var(--ink);
+    color: var(--mustard-soft);
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: .1em;
+}
+
+.fallback-toolbar button {
+    padding: 5px 8px;
+    border: 1px solid var(--line);
+    background: var(--cream);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.fallback-toolbar button:hover {
+    background: var(--mustard);
+}
+
+/* HUD: a little metal plaque sitting on the desk. */
+.workstation-hud {
+    position: fixed;
+    left: 16px;
+    bottom: 14px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+    padding: 6px 8px;
+    background: #d8ccb0;
+    border: 2px solid var(--line);
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, .38);
+    font-family: "Courier New", Courier, monospace;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.workstation-hud .hud-label {
+    padding: 4px 6px;
+    background: var(--ink);
+    color: var(--mustard-soft);
+}
+
+.workstation-hud button,
+.focus-toolbar button {
+    padding: 5px 8px;
+    border: 1px solid var(--line);
+    background: var(--cream);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.workstation-hud button:hover,
+.focus-toolbar button:hover {
+    background: var(--mustard);
+}
+
+/* Focus view controls. */
+.focus-toolbar {
+    position: fixed;
+    right: 16px;
+    top: 14px;
+    z-index: 30;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 8px;
+    background: #d8ccb0;
+    border: 2px solid var(--line);
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, .38);
+    font-family: "Courier New", Courier, monospace;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.focus-toolbar .focus-label {
+    padding: 4px 7px;
+    background: var(--ink);
+    color: var(--mustard-soft);
+}
+
+/* Readable fallback drawer for hints. */
+.ws-hint-drawer {
+    position: fixed;
+    right: 16px;
+    bottom: 74px;
+    z-index: 25;
+    width: min(370px, 82vw);
+    max-height: 48vh;
+    overflow-y: auto;
+    padding: 12px;
+    background: rgba(37, 34, 26, .94);
+    border: 2px solid var(--mustard);
+    box-shadow: 6px 6px 0 rgba(0, 0, 0, .42);
+}
+
+.ws-hint-drawer .sticky {
+    margin: 0;
+    transform: none;
+}
+
+.ws-hint-drawer .sticky:nth-child(n) {
+    transform: none;
+}
+
+/* When the 3D scene is live the notes are physical paper on the monitor.
+   The DOM drawer is only for the fallback layout, so keep it out of the way. */
+body.ws-scene .ws-hint-drawer {
+    display: none !important;
+}
+
+body.ws-focus .workstation-hud,
+body.ws-focus .ws-hint-drawer {
+    display: none !important;
+}
+
+/* DOM fallback for the notepad when WebGL is unavailable. */
+.code-fallback {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    z-index: 40;
+    width: min(860px, 92vw);
+    max-height: 82vh;
+    overflow: auto;
+    transform: translate(-50%, -50%);
+    padding: 18px;
+    background: var(--paper-3);
+    border: 4px double var(--line);
+    box-shadow: 12px 12px 0 rgba(0, 0, 0, .4);
+}
+
+.code-fallback h2 {
+    margin-bottom: 8px;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+}
+
+.code-fallback pre {
+    max-height: 62vh;
+}
+
+/* Boot card. */
+.ws-boot {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #0a0906;
+    color: var(--terminal-ink);
+    font-family: "Courier New", Courier, monospace;
+    text-align: center;
+    text-transform: uppercase;
+    transition: opacity .45s ease;
+}
+
+.ws-boot span {
+    font-size: clamp(24px, 5vw, 58px);
+    letter-spacing: .18em;
+    text-shadow: 0 0 18px rgba(90, 255, 130, .5);
+}
+
+.ws-boot small {
+    color: #b6d7b9;
+    font-size: 11px;
+    letter-spacing: .24em;
+}
+
+.ws-boot::after {
+    content: "\2588";
+    font-size: 20px;
+    animation: ws-blink 1s steps(2, start) infinite;
+}
+
+.ws-boot.done {
+    opacity: 0;
+    pointer-events: none;
+}
+
+@keyframes ws-blink {
+    50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .crt-glare::after,
+    .ws-boot::after {
+        animation: none;
+    }
+}
+
+/* Narrow screens: stop pretending to be a 3D scene and show a clean
+   full-width terminal.  The HUD stays available for hints. */
+@media (max-width: 760px), (max-height: 540px) {
+    body.workstation-body {
+        height: auto;
+        overflow: auto;
+    }
+
+    #workstation-canvas {
+        display: none;
+    }
+
+    .crt-screen {
+        position: relative;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 100vh;
+        transform: none !important;
+        border: 6px solid var(--line);
+        box-shadow: none;
+    }
+
+    .crt-content {
+        overflow: visible;
+    }
+
+    .crt-glare {
+        display: none;
+    }
+
+    .fallback-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        margin: 10px 12px 0;
+    }
+
+    .workstation-hud {
+        position: static;
+        margin: 12px;
+        box-shadow: 3px 3px 0 rgba(0, 0, 0, .3);
+    }
+
+    .ws-hint-drawer {
+        position: static;
+        width: auto;
+        max-height: none;
+        margin: 12px;
+    }
+
+    .focus-toolbar {
+        display: none !important;
+    }
+}
+
+/* Explicit fallback class set by JS if WebGL fails. */
+body.workstation-fallback {
+    height: auto;
+    overflow: auto;
+}
+
+body.workstation-fallback #workstation-canvas,
+body.workstation-fallback .focus-toolbar {
+    display: none !important;
+}
+
+body.workstation-fallback .crt-screen {
+    position: relative;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 100vh;
+    transform: none !important;
+    border: 6px solid var(--line);
+    box-shadow: none;
+}
+
+body.workstation-fallback .crt-content {
+    overflow: visible;
+}
+
+body.workstation-fallback .crt-glare {
+    display: none;
+}
+
+body.workstation-fallback .workstation-hud {
+    position: static;
+    margin: 12px;
+}
+
+body.workstation-fallback .fallback-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin: 10px 12px 0;
+}

@@ -1,0 +1,94 @@
+{% extends "workstation_base.html" %}
+
+{% block title %}Patient Portals · Meridian Health{% endblock %}
+
+{% block screen %}
+
+    <header class="topbar">
+        <div class="brand">
+            Meridian Health
+            <small>Attestation Lab · Terminal 576</small>
+        </div>
+
+        <nav class="topnav">
+            <a href="/">Lab index</a>
+            <a href="/portal">Patient portals</a>
+            <span>{{ username }}</span>
+            <button type="button" class="logout-btn" onclick="logout()">Log out</button>
+        </nav>
+    </header>
+
+    <main class="wrap">
+        <div class="page-head">
+            <div>
+                <h1>Patient Portals</h1>
+
+            </div>
+            <span class="status-badge">Key required</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="grid">
+                    {% for stage, portal in portals.items() %}
+                        {% if available[stage] %}
+                            <a class="portal-card" href="/portal/{{ stage }}">
+                                <span class="stage-label">Portal 0{{ stage }}</span>
+                                <h2>{{ portal.title }}</h2>
+                                <p>{{ portal.subtitle }}</p>
+                                <p>{{ portal.description }}</p>
+                                {% if unlocked[stage] %}
+                                    <span class="badge open">Unlocked this session</span>
+                                {% else %}
+                                    <span class="badge waiting">Key required</span>
+                                {% endif %}
+                            </a>
+                        {% else %}
+                            <div class="portal-card disabled">
+                                <span class="stage-label">Portal 0{{ stage }}</span>
+                                <h2>{{ portal.title }}</h2>
+                                <p>{{ portal.subtitle }}</p>
+                                <p>{{ portal.description }}</p>
+                                <span class="badge">Finish Stage {{ stage - 1 }} first</span>
+                            </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+
+            <aside>
+                <section class="panel">
+                    <h2>Portal progress</h2>
+                    <div class="progress-chips">
+                        {% for i in range(1, 5) %}
+                            <span class="chip {% if progress['stage' ~ i] %}done{% endif %}">
+                                Stage {{ i }}{% if progress['stage' ~ i] %} ✓{% endif %}
+                            </span>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <h2>Session</h2>
+                    {% if unlocked.values() | select | list %}
+                        <p class="muted small">
+                            One or more portals are unlocked for this browser
+                            session.
+                        </p>
+                    {% else %}
+                        <p class="muted small">
+                            No portals are unlocked in this browser session yet.
+                        </p>
+                    {% endif %}
+                    <a class="btn secondary" href="/">Back to lab</a>
+                </section>
+            </aside>
+        </div>
+    </main>
+
+    <div class="footer-rule"></div>
+    <footer>
+        Meridian Health
+    </footer>
+
+{% endblock %}
