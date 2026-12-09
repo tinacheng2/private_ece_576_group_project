@@ -6,14 +6,19 @@ exercise. It contains:
 - the attestation lab and student verifiers,
 - a Clerk-gated patient-portal game layered on top of the lab, and
 - a Nix flake/NixOS module for hosting the whole thing over HTTPS on a small
-  machine.
-
-The student-facing lab guide and reference verifier implementations live in the
-separate public repository
-[`ece-576-remote-attestation-game`](https://github.com/connellpaxton/ece-576-remote-attestation-game).
+  machine.ch
 
 All patients, charts, balances, and prescriptions in the portals are
 **fabricated**. Do not put real patient data in this system.
+
+## Project Submission
+Here is the Final Project Report: [[Link](final-submission-stuff/ECE576_Final_Report.pdf)]
+
+Here is the Five-Minute Audio Introduction: [[Link](final-submission-stuff/crypto-final-intro.mp4)]
+
+
+The student-facing lab guide and reference verifier implementations live in the
+separate public repository: [[Link](https://github.com/connellpaxton/ece-576-remote-attestation-game)]
 
 ## What students do
 
