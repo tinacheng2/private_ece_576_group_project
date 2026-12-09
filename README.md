@@ -15,7 +15,9 @@ All patients, charts, balances, and prescriptions in the portals are
 Here is the Final Project Report: [[Link](final-submission-stuff/ECE576_Final_Report.pdf)]
 
 Here is the Five-Minute Audio Introduction: [[Link](final-submission-stuff/crypto-final-intro.mp4)]
+<br>This recording serves as both an introduction to the game and a visual demonstration the gameplay.
 
+**Note:** Due to the video file size, GitHub does not support direct playback. Please download the MP4 file and open it using a local media player.
 
 The student-facing lab guide and reference verifier implementations live in the
 separate public repository: [[Link](https://github.com/connellpaxton/ece-576-remote-attestation-game)]
